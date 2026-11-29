@@ -48,6 +48,10 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/api/exercises").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.PUT, "/api/exercises/{id}").hasRole("ADMIN")
 				.requestMatchers(HttpMethod.DELETE, "/api/exercises/{id}").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.GET, "/api/routines", "/api/routines/{id}").authenticated()
+				.requestMatchers(HttpMethod.POST, "/api/routines").authenticated()
+				.requestMatchers(HttpMethod.PUT, "/api/routines/{id}").authenticated()
+				.requestMatchers(HttpMethod.DELETE, "/api/routines/{id}").authenticated()
 				.anyRequest().denyAll());
 		http.requestCache(cache -> cache.disable());
 		http.formLogin(form -> form.loginPage("/api/auth/login")
