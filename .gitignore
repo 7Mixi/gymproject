@@ -1,0 +1,15 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+.run/
+out/
+
+# Maven build output
+target/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
