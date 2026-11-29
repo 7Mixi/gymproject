@@ -52,6 +52,11 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/api/routines").authenticated()
 				.requestMatchers(HttpMethod.PUT, "/api/routines/{id}").authenticated()
 				.requestMatchers(HttpMethod.DELETE, "/api/routines/{id}").authenticated()
+				.requestMatchers(HttpMethod.GET, "/api/workouts", "/api/workouts/{id}")
+						.authenticated()
+				.requestMatchers(HttpMethod.POST, "/api/workouts").authenticated()
+				.requestMatchers(HttpMethod.PUT, "/api/workouts/{id}").authenticated()
+				.requestMatchers(HttpMethod.DELETE, "/api/workouts/{id}").authenticated()
 				.anyRequest().denyAll());
 		http.requestCache(cache -> cache.disable());
 		http.formLogin(form -> form.loginPage("/api/auth/login")
