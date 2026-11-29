@@ -43,6 +43,11 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+				.requestMatchers(HttpMethod.GET, "/api/exercises", "/api/exercises/{id}")
+						.authenticated()
+				.requestMatchers(HttpMethod.POST, "/api/exercises").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.PUT, "/api/exercises/{id}").hasRole("ADMIN")
+				.requestMatchers(HttpMethod.DELETE, "/api/exercises/{id}").hasRole("ADMIN")
 				.anyRequest().denyAll());
 		http.requestCache(cache -> cache.disable());
 		http.formLogin(form -> form.loginPage("/api/auth/login")
