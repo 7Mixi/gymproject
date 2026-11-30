@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GymProject</title>
+    <link rel="stylesheet" href="/app.css">
+    <script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+    <h1>GymProject</h1>
+    <div id="account" hidden><span id="username"></span> <button id="logout" type="button">Sign out</button></div>
+</header>
+<main>
+    <p id="status" role="status">Checking session…</p>
+    <section id="auth" hidden>
+        <h2 id="auth-title">Sign in</h2>
+        <form id="auth-form">
+            <label>Username <input name="username" autocomplete="username" required></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+            <button id="auth-submit" class="primary" type="submit">Sign in</button>
+            <button id="auth-switch" type="button">Create an account</button>
+            <p class="error" role="alert"></p>
+        </form>
+    </section>
+    <div id="tracker" hidden>
+        <nav aria-label="Tracker sections">
+            <button type="button" data-section="Exercises">Exercises</button>
+            <button type="button" data-section="Routines">Routines</button>
+            <button type="button" data-section="Workouts">Workouts</button>
+            <button type="button" data-section="Progress">Progress</button>
+        </nav>
+        <section id="panel" aria-label="Tracker content"></section>
+    </div>
+</main>
+</body>
+</html>

@@ -40,6 +40,7 @@ class SecurityConfiguration {
 
 		http.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+				.requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.css", "/app.js").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/health", "/api/auth/csrf").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()

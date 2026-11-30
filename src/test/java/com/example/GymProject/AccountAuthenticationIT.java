@@ -41,6 +41,20 @@ class AccountAuthenticationIT {
 	private JdbcClient jdbc;
 
 	@Test
+	void servesTheFrontendWithoutExposingPrivateApiRoutes() throws Exception {
+		var home = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/")).build(),
+				HttpResponse.BodyHandlers.ofString());
+		assertThat(home.statusCode()).isEqualTo(200);
+		assertThat(home.body()).contains("GymProject", "/app.css", "/app.js");
+		for (String path : new String[] {"/app.css", "/app.js"}) {
+			var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
+			var asset = client.send(request, HttpResponse.BodyHandlers.discarding());
+			assertThat(asset.statusCode()).isEqualTo(200);
+		}
+		assertThat(get("me").statusCode()).isEqualTo(401);
+	}
+
+	@Test
 	void registersAndAuthenticatesThroughAProtectedSession() throws Exception {
 		String username = "user_" + UUID.randomUUID().toString().replace("-", "");
 		JsonNode csrf = csrf();
