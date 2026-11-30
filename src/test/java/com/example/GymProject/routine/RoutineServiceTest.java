@@ -92,4 +92,49 @@ class RoutineServiceTest {
 						assertThat(failure.error().status()).isEqualTo(404));
 		verifyNoInteractions(catalogue);
 	}
+
+	@Test
+	void listsReadsAndDeletesOnlyThroughOwnerScopedQueries() {
+		var routine = new Routine(9, "Day A", "Notes", List.of(new RoutineEntry(1, 3, 8)));
+		var page = new RoutinePage(List.of(routine), 0, 100, 1, 1);
+		when(repository.list(7, 0, 100)).thenReturn(page);
+		when(repository.find(7, 9, false)).thenReturn(Optional.of(routine));
+		when(repository.find(7, 10, false)).thenReturn(Optional.empty());
+		when(repository.delete(7, 9)).thenReturn(true);
+		when(repository.delete(7, 10)).thenReturn(false);
+
+		assertThat(routines.list(7, 0, 100)).isEqualTo(page);
+		assertThat(routines.read(7, 9)).isEqualTo(routine);
+		assertThatThrownBy(() -> routines.read(7, 10)).isInstanceOf(ApiException.class);
+		routines.delete(7, 9);
+		verify(repository).delete(7, 9);
+		assertThatThrownBy(() -> routines.delete(7, 10)).isInstanceOf(ApiException.class);
+	}
+
+	@Test
+	void rejectsPaginationOutsideTheSupportedRange() {
+		assertThatThrownBy(() -> routines.list(7, -1, 20)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.list(7, 0, 0)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.list(7, 0, 101)).isInstanceOf(ApiException.class);
+		verifyNoInteractions(repository);
+	}
+
+	@Test
+	void rejectsNullAndNulInputsBeforeLookingUpExerciseReferences() {
+		var entries = List.of(new RoutineEntry(1, 3, 8));
+		assertThatThrownBy(() -> routines.create(7, new RoutineRequest(null, null, entries)))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.create(7, new RoutineRequest("x".repeat(101), null, entries)))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.create(7, new RoutineRequest("Day\0A", null, entries)))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.create(7, new RoutineRequest("Day A", "Note\0", entries)))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.create(7, new RoutineRequest("Day A", null, null)))
+				.isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> routines.create(7,
+				new RoutineRequest("Day A", null, Collections.singletonList(null))))
+				.isInstanceOf(ApiException.class);
+		verifyNoInteractions(repository, catalogue);
+	}
 }

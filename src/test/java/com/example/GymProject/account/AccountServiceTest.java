@@ -63,4 +63,30 @@ class AccountServiceTest {
 		assertThatThrownBy(() -> accounts.loadUserByUsername(" UNKNOWN "))
 				.isInstanceOf(UsernameNotFoundException.class);
 	}
+
+	@Test
+	void rejectsMalformedCredentialsWithoutDatabaseAccess() {
+		for (String password : new String[] {null, "short", "x".repeat(65), "x".repeat(129)}) {
+			assertThatThrownBy(() -> accounts.register("valid_user", password))
+					.isInstanceOf(ApiException.class);
+		}
+		assertThatThrownBy(() -> accounts.register(null, "valid-password")).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> accounts.loadUserByUsername("!"))
+				.isInstanceOf(UsernameNotFoundException.class);
+		assertThatThrownBy(() -> accounts.loadUserByUsername(null))
+				.isInstanceOf(UsernameNotFoundException.class);
+		verifyNoInteractions(repository);
+	}
+
+	@Test
+	void loadsTheNormalizedUserAndCreatesTheRequestedAdministrator() {
+		var account = new AccountView(7, "coach", AccountRole.ADMIN);
+		var principal = new AccountPrincipal(account, "hash");
+		when(repository.findForLogin("coach")).thenReturn(Optional.of(principal));
+		when(repository.insert(eq("coach"), anyString(), eq(AccountRole.ADMIN)))
+				.thenReturn(Optional.of(account));
+
+		assertThat(accounts.loadUserByUsername(" COACH ")).isSameAs(principal);
+		assertThat(accounts.createAdministrator(" COACH ", "valid-password")).isEqualTo(account);
+	}
 }

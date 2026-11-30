@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Optional;
 
 import com.example.GymProject.common.ApiException;
@@ -98,6 +100,79 @@ class WorkoutServiceTest {
 				.isInstanceOfSatisfying(ApiException.class, failure ->
 						assertThat(failure.error().status()).isEqualTo(404));
 		verifyNoInteractions(catalogue);
+	}
+
+	@Test
+	void validatesAllMalformedAggregatesBeforeCallingRepositories() {
+		var entry = input(1);
+		var invalid = List.of(
+				new WorkoutRequest(null, null, List.of(entry)),
+				new WorkoutRequest(LocalDate.of(0, 12, 31), null, List.of(entry)),
+				new WorkoutRequest(TODAY, "x".repeat(2001), List.of(entry)),
+				new WorkoutRequest(TODAY, "Note\0", List.of(entry)),
+				new WorkoutRequest(TODAY, null, null),
+				new WorkoutRequest(TODAY, null, List.of()),
+				new WorkoutRequest(TODAY, null, Collections.nCopies(51, entry)),
+				new WorkoutRequest(TODAY, null, Arrays.asList((WorkoutRequest.ExerciseInput) null)),
+				new WorkoutRequest(TODAY, null, List.of(input(0))),
+				new WorkoutRequest(TODAY, null, List.of(entry, entry)),
+				new WorkoutRequest(TODAY, null, List.of(new WorkoutRequest.ExerciseInput(1, null))),
+				new WorkoutRequest(TODAY, null,
+						List.of(new WorkoutRequest.ExerciseInput(1, List.of()))),
+				new WorkoutRequest(TODAY, null, List.of(new WorkoutRequest.ExerciseInput(1,
+						Collections.nCopies(21, new WorkoutSet(3, BigDecimal.ONE))))),
+				new WorkoutRequest(TODAY, null, List.of(new WorkoutRequest.ExerciseInput(1,
+						Arrays.asList((WorkoutSet) null)))),
+				new WorkoutRequest(TODAY, null, List.of(new WorkoutRequest.ExerciseInput(1,
+						List.of(new WorkoutSet(3, null))))));
+
+		for (WorkoutRequest request : invalid) {
+			assertThatThrownBy(() -> workouts.create(7, request)).isInstanceOf(ApiException.class);
+		}
+		verifyNoInteractions(repository, catalogue);
+	}
+
+	@Test
+	void validatesPageSizesDateOrderAndBothFilterDateBounds() {
+		assertThatThrownBy(() -> workouts.list(7, null, null, -1, 20)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> workouts.list(7, null, null, 0, 0)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> workouts.list(7, null, null, 0, 101)).isInstanceOf(ApiException.class);
+		assertThatThrownBy(() -> workouts.list(7, TODAY, TODAY.minusDays(1), 0, 20))
+				.isInstanceOf(ApiException.class);
+		for (LocalDate unsupported : List.of(LocalDate.of(0, 12, 31), LocalDate.of(10000, 1, 1))) {
+			assertThatThrownBy(() -> workouts.list(7, unsupported, null, 0, 20))
+					.isInstanceOf(ApiException.class);
+			assertThatThrownBy(() -> workouts.list(7, null, unsupported, 0, 20))
+					.isInstanceOf(ApiException.class);
+		}
+		verifyNoInteractions(repository);
+	}
+
+	@Test
+	void passesOptionalDateFiltersAndTheOwnerToTheRepository() {
+		var page = new WorkoutPage(List.of(), 0, 100, 0, 0);
+		when(repository.list(7, null, null, 0, 100)).thenReturn(page);
+		when(repository.list(7, TODAY, null, 0, 100)).thenReturn(page);
+		when(repository.list(7, null, TODAY, 0, 100)).thenReturn(page);
+
+		assertThat(workouts.list(7, null, null, 0, 100)).isEqualTo(page);
+		assertThat(workouts.list(7, TODAY, null, 0, 100)).isEqualTo(page);
+		assertThat(workouts.list(7, null, TODAY, 0, 100)).isEqualTo(page);
+	}
+
+	@Test
+	void readsAndDeletesThroughTheOwnerScopedRepository() {
+		var workout = new Workout(42, TODAY, null, timestamp(), List.of());
+		when(repository.find(7, 42, false)).thenReturn(Optional.of(workout));
+		when(repository.find(7, 43, false)).thenReturn(Optional.empty());
+		when(repository.delete(7, 42)).thenReturn(true);
+		when(repository.delete(7, 43)).thenReturn(false);
+
+		assertThat(workouts.read(7, 42)).isEqualTo(workout);
+		assertThatThrownBy(() -> workouts.read(7, 43)).isInstanceOf(ApiException.class);
+		workouts.delete(7, 42);
+		verify(repository).delete(7, 42);
+		assertThatThrownBy(() -> workouts.delete(7, 43)).isInstanceOf(ApiException.class);
 	}
 
 	private static OffsetDateTime timestamp() {
