@@ -104,3 +104,11 @@ jobs:
               --output "target/downloaded-release/$filename"
           done
           (cd target/downloaded-release && sha256sum --check SHA256SUMS)
+      - name: Smoke-test the downloaded package
+        run: |
+          cp target/downloaded-release/gymproject.jar target/gymproject-0.0.1-SNAPSHOT.jar
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          trap 'docker compose down --volumes' EXIT
+          docker compose up --build --wait --wait-timeout 120
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+          curl --fail --silent --show-error http://127.0.0.1:8080/ > /dev/null
