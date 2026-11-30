@@ -20,7 +20,22 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Verify
-        run: ./mvnw -B -ntp clean verify
+        env:
+          RELEASE_VERSION: 0.0.${{ github.run_number }}-${{ github.run_attempt }}
+          PUBLISH: ${{ github.event_name == 'push' && github.ref_name == github.event.repository.default_branch }}
+        run: |
+          if [[ "$PUBLISH" == true ]]; then
+            ./mvnw -B -ntp org.codehaus.mojo:versions-maven-plugin:2.18.0:set "-DnewVersion=$RELEASE_VERSION" -DgenerateBackupPoms=false
+          fi
+          ./mvnw -B -ntp clean verify
+          if [[ "$PUBLISH" == true ]]; then
+            mkdir target/release
+            cp "target/gymproject-$RELEASE_VERSION.jar" target/release/gymproject.jar
+            cp pom.xml target/release/pom.xml
+            printf '%s\n' "$RELEASE_VERSION" > target/release/version
+            (cd target/release && sha256sum gymproject.jar pom.xml version > SHA256SUMS)
+            cp target/release/gymproject.jar target/gymproject-0.0.1-SNAPSHOT.jar
+          fi
       - name: Verify Docker startup
         run: |
           export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
@@ -28,6 +43,13 @@ jobs:
           docker compose up --build --wait --wait-timeout 120
           curl --fail --silent --show-error http://127.0.0.1:8080/api/health
           curl --fail --silent --show-error http://127.0.0.1:8080/ > /dev/null
+      - name: Upload verified release files
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        uses: actions/upload-artifact@v7
+        with:
+          name: verified-release
+          path: target/release/
+          if-no-files-found: error
       - name: Upload verification reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -38,3 +60,47 @@ jobs:
             target/surefire-reports/
             target/failsafe-reports/
             target/site/jacoco/
+            target/site/jacoco-integration/
+
+  publish:
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-release
+          path: target/release
+      - name: Publish and verify the Maven package
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          repository="https://maven.pkg.github.com/${GITHUB_REPOSITORY,,}"
+          (cd target/release && sha256sum --check SHA256SUMS)
+          version=$(cat target/release/version)
+          ./mvnw -B -ntp -s .mvn/publish-settings.xml \
+            org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file \
+            "-Durl=$repository" -DrepositoryId=github \
+            -Dfile=target/release/gymproject.jar -DpomFile=target/release/pom.xml -DgeneratePom=false
+
+          mkdir target/downloaded-release
+          cp target/release/SHA256SUMS target/downloaded-release/
+          cp target/release/version target/downloaded-release/
+          for extension in jar pom; do
+            filename="gymproject.$extension"
+            if [[ "$extension" == pom ]]; then filename=pom.xml; fi
+            curl --fail --silent --show-error --location --proto-redir '=https' --retry 4 \
+              --user "$GITHUB_ACTOR:$GITHUB_TOKEN" \
+              "$repository/com/example/gymproject/$version/gymproject-$version.$extension" \
+              --output "target/downloaded-release/$filename"
+          done
+          (cd target/downloaded-release && sha256sum --check SHA256SUMS)
