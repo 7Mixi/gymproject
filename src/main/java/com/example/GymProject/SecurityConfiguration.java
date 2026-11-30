@@ -57,6 +57,7 @@ class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/api/workouts").authenticated()
 				.requestMatchers(HttpMethod.PUT, "/api/workouts/{id}").authenticated()
 				.requestMatchers(HttpMethod.DELETE, "/api/workouts/{id}").authenticated()
+				.requestMatchers(HttpMethod.GET, "/api/progress/exercises/{id}").authenticated()
 				.anyRequest().denyAll());
 		http.requestCache(cache -> cache.disable());
 		http.formLogin(form -> form.loginPage("/api/auth/login")
